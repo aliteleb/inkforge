@@ -46,6 +46,8 @@ impl Doc {
     }
 
     pub fn changed(&mut self) {
+        // Lines fastened to things go where those things are now.
+        super::links::relink(&mut self.board.items, &|_, _| None, true);
         self.rev += 1;
         self.dirty = true;
     }
@@ -192,14 +194,17 @@ impl Doc {
     /// Fresh ids (and groups) for copies.
     fn fresh(items: &mut [Item]) {
         let mut groups: HashMap<String, String> = HashMap::new();
+        let mut ids: HashMap<String, String> = HashMap::new();
         for i in items.iter_mut() {
-            i.id = uid();
+            let id = uid();
+            ids.insert(std::mem::replace(&mut i.id, id.clone()), id);
             i.locked = false;
             if let Some(g) = &i.group {
                 let ng = groups.entry(g.clone()).or_insert_with(uid).clone();
                 i.group = Some(ng);
             }
         }
+        super::links::remap(items, &ids);
     }
 
     /// Pastes centered on `at` (or 30 below-right of where they were).
@@ -284,6 +289,7 @@ impl Doc {
         for i in self.board.items.iter_mut().filter(|i| sel.contains(&i.id) && !i.locked) {
             move_item(i, dx, dy);
         }
+        super::links::detach(&mut self.board.items, &sel);
         self.changed();
     }
 

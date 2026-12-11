@@ -2,7 +2,8 @@
 //! over the board's picture (the stroke being drawn, the selection…).
 
 use super::canvas::{Canvas, MARGIN, Request};
-use super::AppWindow;
+use super::{AppWindow, Port};
+use crate::board::links::{self, SIDES, linkable, port};
 use crate::board::doc::{CLIP_PREFIX, Doc, OLD_CLIP_PREFIX, Payload};
 use crate::board::geom::{Rect, bbox, clamp, move_item, scale_item, snap45};
 use crate::board::model::*;
@@ -15,6 +16,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 pub const MIN_Z: f32 = 0.08;
+/// How far outside an item its pull handles sit (window pixels).
+const GRAB_OUT: f32 = 20.0;
 pub const MAX_Z: f32 = 8.0;
 const CHUNK: usize = 48;
 
@@ -61,6 +64,12 @@ pub struct Editor {
     lifted: HashSet<String>,
     lift_bb: Rect,
     lift_pad: Rect,
+    /// While resizing: the lifted picture was drawn again at the new size.
+    lift_fresh: bool,
+    /// Lines fastened to what is being moved (drawn live, as they follow).
+    follow: Vec<String>,
+    /// The item whose connection points show.
+    hover: Option<String>,
     pub editing: Option<Edit>,
     snap: (u64, Arc<Vec<Item>>),
     assets: (usize, Arc<HashMap<String, Arc<str>>>),
@@ -89,6 +98,24 @@ fn cmds(pts: &[(f32, f32)], close: bool) -> String {
 }
 
 /// Smooth path commands through the points (the board's own smoothing).
+/// The items of a resize, scaled from box `bb` to `nb` (`k`: the handle).
+fn resized(orig: &[Item], bb: Rect, nb: Rect, k: &str) -> Vec<Item> {
+    orig.iter()
+        .map(|o| {
+            let mut fresh = o.clone();
+            scale_item(&mut fresh, bb, nb);
+            // Side handles on text change its width only: the text wraps again.
+            if let (Kind::Text(t), Kind::Text(ot)) = (&mut fresh.kind, &o.kind)
+                && (k == "e" || k == "w")
+            {
+                t.font_size = ot.font_size;
+                t.h = measure_height(&t.text, t.w, t.font_size, t.bold);
+            }
+            fresh
+        })
+        .collect()
+}
+
 fn smooth_cmds(pts: &[(f32, f32, f32)]) -> String {
     use std::fmt::Write;
     let mut s = String::with_capacity(pts.len() * 24);
@@ -185,6 +212,9 @@ impl Editor {
             lifted: HashSet::new(),
             lift_bb: Rect::default(),
             lift_pad: Rect::default(),
+            lift_fresh: false,
+            follow: Vec::new(),
+            hover: None,
             editing: None,
             snap: (0, Arc::new(Vec::new())),
             assets: (usize::MAX, Arc::new(HashMap::new())),
@@ -266,7 +296,7 @@ impl Editor {
             if !matches!(self.action, Action::Move { .. } | Action::Resize { .. }) {
                 s.set_lift_on(false);
             }
-            if !matches!(self.action, Action::CreateShape { .. } | Action::CreateLine { .. } | Action::Endpoint { .. }) {
+            if !matches!(self.action, Action::CreateShape { .. } | Action::CreateLine { .. } | Action::Endpoint { .. } | Action::Move { .. } | Action::Resize { .. }) {
                 s.set_live_on(false);
             }
         }
@@ -290,6 +320,9 @@ impl Editor {
         self.place_lift(ui);
         self.sync_sel(ui);
         self.sync_edit(ui);
+        if matches!(self.action, Action::None) {
+            self.set_ports(ui, None, None);
+        }
         let s = self.st(ui);
         s.set_zoom_text(format!("{}%", (self.view.z * 100.0).round()).into());
         self.view_due = true;
@@ -372,6 +405,9 @@ impl Editor {
         s.set_has_sel(!self.doc.sel.is_empty());
         self.sync_sel(ui);
         self.sync_edit(ui);
+        if matches!(self.action, Action::None) {
+            self.set_ports(ui, None, None);
+        }
     }
 
     fn sync_sel(&self, ui: &AppWindow) {
@@ -402,7 +438,8 @@ impl Editor {
         s.set_sel_h((y2 - y1).into());
         let locked = sel.iter().all(|i| i.locked);
         s.set_sel_locked(locked);
-        s.set_sel_handles(!locked && self.editing.is_none());
+        // Typing in an item still shows its handles (not in a table's cell).
+        s.set_sel_handles(!locked && self.editing.as_ref().is_none_or(|e| e.cell.is_none()));
         let line = (sel.len() == 1).then(|| match &sel[0].kind {
             Kind::Line(l) => Some(l.clone()),
             _ => None,
@@ -419,7 +456,9 @@ impl Editor {
         }
         s.set_bar_on(!busy && self.editing.is_none() && matches!(self.action, Action::None));
         s.set_bar_x(((x1 + x2) / 2.0).into());
-        s.set_bar_y(y1.into());
+        // Above the top pull handle of what can have lines fastened to it.
+        let up = if sel.iter().all(|i| linkable(i)) { GRAB_OUT + 6.0 } else { 0.0 };
+        s.set_bar_y((y1 - up).into());
         let first = sel[0];
         let kind = if sel.iter().all(|i| i.type_name() == first.type_name()) { first.type_name() } else { "multi" };
         s.set_sel_kind(kind.into());
@@ -454,6 +493,7 @@ impl Editor {
         let pad = self.lift_pad;
         let (bb, dx, dy) = match self.action {
             Action::Move { dx, dy, .. } => (self.lift_bb, dx, dy),
+            Action::Resize { .. } if self.lift_fresh => (self.lift_bb, 0.0, 0.0),
             Action::Resize { nb, bb, .. } => {
                 // Stretch the picture from the old box to the new one.
                 let sx = nb.w / bb.w.max(0.01);
@@ -479,10 +519,15 @@ impl Editor {
     /// Draws the selection apart, so moving it doesn't draw the whole board.
     fn lift(&mut self, ui: &AppWindow) {
         let items: Vec<Item> = self.doc.selected().into_iter().filter(|i| !i.locked).cloned().collect();
-        let Some((buf, pad)) = super::canvas::draw_apart(&items, &self.doc.board.assets, self.dark_board(), self.view.z * self.dpr, None) else { return };
+        let ed = self.edit_id();
+        let Some((buf, pad)) = super::canvas::draw_apart(&items, &self.doc.board.assets, self.dark_board(), self.view.z * self.dpr, ed.as_deref()) else { return };
         self.lifted = items.iter().map(|i| i.id.clone()).collect();
+        // Lines fastened to these follow them: they're drawn apart too.
+        self.follow = links::followers(&self.doc.board.items, &self.lifted);
+        self.lifted.extend(self.follow.iter().cloned());
         self.lift_bb = crate::board::geom::union_bb(&items).unwrap_or_default();
         self.lift_pad = pad;
+        self.lift_fresh = false;
         let s = self.st(ui);
         s.set_lift(image_of(buf));
         s.set_lift_on(true);
@@ -490,14 +535,82 @@ impl Editor {
         self.request();
     }
 
+    /// A new line from (wx, wy), or from where `from` is.
+    fn start_line(&mut self, ui: &AppWindow, from: Option<Link>, wx: f32, wy: f32) {
+        let (x, y) = from.as_ref().and_then(|l| self.doc.get(&l.id).and_then(|i| port(i, &l.side))).unwrap_or((wx, wy));
+        let o = &self.opts;
+        let item = Item::new(Kind::Line(Line { x1: x, y1: y, x2: x, y2: y, stroke: o.line_color.clone(), sw: o.line_sw, arrow_end: o.line_end, arrow_start: o.line_start, dash: o.line_dash, from, to: None }));
+        self.action = Action::CreateLine { item };
+        self.hover = None;
+        self.set_ports(ui, None, None);
+    }
+
+    fn start_resize(&mut self, h: &'static str) {
+        let sel: Vec<Item> = self.doc.selected().into_iter().cloned().collect();
+        let bb = crate::board::geom::union_bb(&sel).unwrap_or_default();
+        let keep = sel.len() > 1 || sel.iter().any(|i| matches!(i.kind, Kind::Image(_) | Kind::Sticky(_) | Kind::Stamp(_) | Kind::Chart(_)));
+        self.action = Action::Resize { k: h, bb, orig: sel, keep, cp: false, nb: bb };
+    }
+
+    /// The id of the item being typed in (its text is drawn by the text box).
+    fn edit_id(&self) -> Option<String> {
+        self.editing.as_ref().map(|e| e.id.clone())
+    }
+
+    /// Resizing things with text in them: stretching their picture would squash
+    /// the letters, so they are drawn again as they will be (when there are few).
+    fn redraw_resized(&mut self, ui: &AppWindow) {
+        let Action::Resize { k, bb, orig, nb, .. } = &self.action else { return };
+        let texty = orig.iter().any(|i| !matches!(i.kind, Kind::Stroke(_) | Kind::Image(_) | Kind::Stamp(_)));
+        if !texty || orig.len() > 24 {
+            return;
+        }
+        let items: Vec<Item> = resized(orig, *bb, *nb, k).into_iter().filter(|i| !i.locked).collect();
+        let ed = self.edit_id();
+        let Some((buf, pad)) = super::canvas::draw_apart(&items, &self.doc.board.assets, self.dark_board(), self.view.z * self.dpr, ed.as_deref()) else { return };
+        self.lift_pad = pad;
+        self.lift_fresh = true;
+        self.st(ui).set_lift(image_of(buf));
+    }
+
     fn drop_lift(&mut self) {
         self.lifted.clear();
+        self.follow.clear();
+    }
+
+    /// Lines fastened to what is being moved or resized, where they'd be now.
+    fn show_followers(&self, ui: &AppWindow) {
+        if self.follow.is_empty() {
+            return;
+        }
+        let mut work: Vec<Item> = match &self.action {
+            Action::Move { dx, dy, .. } => {
+                let ids: HashSet<String> = self.doc.selected().iter().filter(|i| !i.locked).map(|i| i.id.clone()).collect();
+                let mut v: Vec<Item> = self.doc.board.items.iter().filter(|i| ids.contains(&i.id)).cloned().collect();
+                for i in &mut v {
+                    move_item(i, *dx, *dy);
+                }
+                links::detach(&mut v, &ids);
+                v
+            }
+            Action::Resize { k, bb, orig, nb, .. } => resized(orig, *bb, *nb, k),
+            _ => return,
+        };
+        let n = work.len();
+        work.extend(self.follow.iter().filter_map(|id| self.doc.get(id).cloned()));
+        let doc = &self.doc;
+        links::relink(&mut work, &|id, side| Some(doc.get(id).and_then(|it| port(it, side))), false);
+        self.show_live_many(ui, &work[n..]);
     }
 
     /// The item being drawn (shape, line), drawn as it is now.
     fn show_live(&self, ui: &AppWindow, it: &Item) {
+        self.show_live_many(ui, std::slice::from_ref(it));
+    }
+
+    fn show_live_many(&self, ui: &AppWindow, items: &[Item]) {
         let s = self.st(ui);
-        if let Some((buf, pad)) = super::canvas::draw_apart(std::slice::from_ref(it), &self.doc.board.assets, self.dark_board(), self.view.z * self.dpr, None) {
+        if let Some((buf, pad)) = super::canvas::draw_apart(items, &self.doc.board.assets, self.dark_board(), self.view.z * self.dpr, None) {
             let (x, y) = self.to_screen(pad.x, pad.y);
             s.set_live(image_of(buf));
             s.set_live_x(x.into());
@@ -509,6 +622,135 @@ impl Editor {
     }
 
     // ------------------------------------------------------------ pointer
+
+    /// Where a line end at (wx, wy) fastens: a side's middle or another line's
+    /// end close by, or else the nearest side of the item it's over.
+    fn snap_port(&self, wx: f32, wy: f32, me: &str) -> Option<(Link, (f32, f32))> {
+        let tol = 14.0 / self.view.z;
+        let mut best: Option<(Link, (f32, f32))> = None;
+        let mut bd = tol;
+        for it in self.doc.board.items.iter().rev() {
+            if it.id == me || it.locked {
+                continue;
+            }
+            let sides: &[&str] = match &it.kind {
+                Kind::Line(_) => {
+                    // Not a line that hangs on this one (it would go round).
+                    let (a, b) = links::links(it);
+                    if a.is_some_and(|l| l.id == me) || b.is_some_and(|l| l.id == me) {
+                        continue;
+                    }
+                    &["a", "b"]
+                }
+                _ if linkable(it) => &SIDES,
+                _ => continue,
+            };
+            for side in sides {
+                if let Some(p) = port(it, side) {
+                    let d = (p.0 - wx).hypot(p.1 - wy);
+                    if d < bd {
+                        bd = d;
+                        best = Some((Link { id: it.id.clone(), side: side.to_string() }, p));
+                    }
+                }
+            }
+        }
+        if best.is_some() {
+            return best;
+        }
+        // Over an item (not a frame: lines are drawn inside those): its nearest side.
+        let it = self.doc.board.items.iter().rev().find(|i| {
+            i.id != me && !i.locked && linkable(i) && !matches!(i.kind, Kind::Frame(_)) && bbox(i).contains(wx, wy, 0.0)
+        })?;
+        SIDES
+            .iter()
+            .filter_map(|side| port(it, side).map(|p| (side, p)))
+            .min_by(|a, b| (a.1.0 - wx).hypot(a.1.1 - wy).total_cmp(&(b.1.0 - wx).hypot(b.1.1 - wy)))
+            .map(|(side, p)| (Link { id: it.id.clone(), side: side.to_string() }, p))
+    }
+
+    /// The handles just outside the hovered item to pull a new line from.
+    fn grab_at(&self, sx: f32, sy: f32) -> Option<Link> {
+        let it = self.doc.get(self.hover.as_deref()?)?;
+        SIDES.iter().find_map(|side| {
+            let (x, y) = self.grab_point(it, side)?;
+            ((x - sx).hypot(y - sy) <= 9.0).then(|| Link { id: it.id.clone(), side: side.to_string() })
+        })
+    }
+
+    fn grab_point(&self, it: &Item, side: &str) -> Option<(f32, f32)> {
+        let p = port(it, side)?;
+        let (x, y) = self.to_screen(p.0, p.1);
+        let (ox, oy) = links::outward(side);
+        Some((x + ox * GRAB_OUT, y + oy * GRAB_OUT))
+    }
+
+    /// Shows the points of `target` (`hot`: where the line fastens), or the
+    /// pull handles of the hovered item.
+    fn set_ports(&self, ui: &AppWindow, target: Option<&str>, hot: Option<&Link>) {
+        let mut v: Vec<Port> = Vec::new();
+        let dot = |x: f32, y: f32, hot: bool, grab: bool| Port { x: x.into(), y: y.into(), hot, grab };
+        if let Some(it) = target.and_then(|id| self.doc.get(id)) {
+            if linkable(it) {
+                for side in SIDES {
+                    if let Some(p) = port(it, side) {
+                        let (x, y) = self.to_screen(p.0, p.1);
+                        v.push(dot(x, y, hot.is_some_and(|h| h.id == it.id && h.side == side), false));
+                    }
+                }
+            }
+        }
+        if let Some(h) = hot
+            && let Some(p) = self.doc.get(&h.id).filter(|i| matches!(i.kind, Kind::Line(_))).and_then(|i| port(i, &h.side))
+        {
+            let (x, y) = self.to_screen(p.0, p.1);
+            v.push(dot(x, y, true, false));
+        }
+        if target.is_none()
+            && hot.is_none()
+            && let Some(it) = self.hover.as_deref().and_then(|id| self.doc.get(id))
+        {
+            for side in SIDES {
+                if let Some((x, y)) = self.grab_point(it, side) {
+                    v.push(dot(x, y, false, true));
+                }
+            }
+        }
+        let s = self.st(ui);
+        if v.is_empty() && s.get_ports().row_count() == 0 {
+            return;
+        }
+        s.set_ports(ModelRc::new(VecModel::from(v)));
+    }
+
+    /// Which item shows its pull handles: the one under the pointer, kept
+    /// while the pointer goes out to its handles.
+    fn update_hover(&mut self, ui: &AppWindow, sx: f32, sy: f32) {
+        let on = self.opts.tool == "select" && !self.space && self.editing.is_none();
+        let (wx, wy) = self.to_world(sx, sy);
+        let z = self.view.z;
+        let under = on
+            .then(|| self.doc.top_at(wx, wy, 6.0 / z))
+            .flatten()
+            .filter(|i| linkable(i) && !i.locked)
+            .map(|i| i.id.clone());
+        let keep = on
+            .then(|| self.hover.as_deref().and_then(|id| self.doc.get(id)))
+            .flatten()
+            .filter(|i| bbox(i).inflate((GRAB_OUT + 12.0) / z).contains(wx, wy, 0.0))
+            .map(|i| i.id.clone());
+        let new = under.or(keep);
+        if new != self.hover {
+            self.hover = new;
+            self.set_ports(ui, None, None);
+        }
+        // The line tool shows the points of what it's over.
+        if self.opts.tool == "line" {
+            let t = self.doc.top_at(wx, wy, 6.0 / z).filter(|i| linkable(i) && !i.locked).map(|i| i.id.clone());
+            let hot = self.snap_port(wx, wy, "").map(|(l, _)| l);
+            self.set_ports(ui, t.as_deref().or(hot.as_ref().map(|h| h.id.as_str())), hot.as_ref());
+        }
+    }
 
     fn handle_at(&self, sx: f32, sy: f32) -> Option<&'static str> {
         let sel = self.doc.selected();
@@ -548,6 +790,9 @@ impl Editor {
                 if let Action::Pan { .. } = self.action {
                     return "grabbing";
                 }
+                if self.grab_at(sx, sy).is_some() {
+                    return "crosshair";
+                }
                 match self.handle_at(sx, sy) {
                     Some("nw" | "se") => "nwse",
                     Some("ne" | "sw") => "nesw",
@@ -576,6 +821,9 @@ impl Editor {
             0 => self.down(ui, button, sx, sy, wx, wy, mods),
             2 => {
                 self.pointer_world = Some((wx, wy));
+                if matches!(self.action, Action::None) {
+                    self.update_hover(ui, sx, sy);
+                }
                 self.moved(ui, sx, sy, wx, wy, mods);
                 if matches!(self.action, Action::None) || matches!(self.action, Action::Pan { .. }) {
                     let c = self.cursor(sx, sy);
@@ -598,6 +846,17 @@ impl Editor {
         }
         if !s.get_bar_pop().is_empty() {
             s.set_bar_pop("".into());
+        }
+        // A handle of the item being typed in: resize it and keep typing.
+        if button == 1
+            && matches!(self.action, Action::None)
+            && self.editing.as_ref().is_some_and(|e| e.cell.is_none())
+            && let Some(h) = self.handle_at(sx, sy)
+            && h != "p1"
+            && h != "p2"
+        {
+            self.start_resize(h);
+            return;
         }
         if self.editing.is_some() {
             self.commit_edit(ui);
@@ -645,16 +904,18 @@ impl Editor {
         let pressure = if crate::pen::is_pen() { crate::pen::pressure() } else { 0.5 };
         match tool.as_str() {
             "select" => {
+                // Pull a new line out of an item's handle.
+                if let Some(l) = self.grab_at(sx, sy) {
+                    self.start_line(ui, Some(l), wx, wy);
+                    return;
+                }
                 if let Some(h) = self.handle_at(sx, sy) {
                     if h == "p1" || h == "p2" {
                         let id = self.doc.selected()[0].id.clone();
                         self.action = Action::Endpoint { id, p1: h == "p1", cp: false };
                         return;
                     }
-                    let sel: Vec<Item> = self.doc.selected().into_iter().cloned().collect();
-                    let bb = crate::board::geom::union_bb(&sel).unwrap_or_default();
-                    let keep = sel.len() > 1 || sel.iter().any(|i| matches!(i.kind, Kind::Image(_) | Kind::Sticky(_) | Kind::Stamp(_) | Kind::Chart(_)));
-                    self.action = Action::Resize { k: h, bb, orig: sel, keep, cp: false, nb: bb };
+                    self.start_resize(h);
                     return;
                 }
                 let hit = self.doc.top_at(wx, wy, 6.0 / self.view.z).map(|i| i.id.clone());
@@ -729,9 +990,8 @@ impl Editor {
                 self.action = Action::CreateShape { x0: wx, y0: wy, item };
             }
             "line" => {
-                let o = &self.opts;
-                let item = Item::new(Kind::Line(Line { x1: wx, y1: wy, x2: wx, y2: wy, stroke: o.line_color.clone(), sw: o.line_sw, arrow_end: o.line_end, arrow_start: o.line_start, dash: o.line_dash }));
-                self.action = Action::CreateLine { item };
+                let from = self.snap_port(wx, wy, "").map(|(l, _)| l);
+                self.start_line(ui, from, wx, wy);
             }
             "sticky" => {
                 self.new_sticky(ui, wx, wy);
@@ -891,16 +1151,21 @@ impl Editor {
                     }
                     self.lift(ui);
                     self.st(ui).set_bar_on(false);
+                    self.hover = None;
+                    self.set_ports(ui, None, None);
                 }
                 self.place_lift(ui);
+                self.show_followers(ui);
                 self.sync_sel(ui);
             }
             Action::Resize { k, bb, keep, cp, nb, .. } => {
                 if !*cp {
                     *cp = true;
-                    self.doc.checkpoint();
-                    let k2 = *k;
-                    let _ = k2;
+                    match &mut self.editing {
+                        // Typing already made an undo step: the resize joins it.
+                        Some(e) => e.before = "\u{1}".into(),
+                        None => self.doc.checkpoint(),
+                    }
                     self.lift(ui);
                 }
                 let Action::Resize { k, bb, keep, nb, .. } = &mut self.action else { return };
@@ -939,7 +1204,10 @@ impl Editor {
                 }
                 *nb = Rect::new(x1, y1, x2 - x1, y2 - y1);
                 self.st(ui).set_bar_on(false);
+                self.redraw_resized(ui);
                 self.place_lift(ui);
+                self.show_followers(ui);
+                self.sync_edit(ui);
                 self.sync_sel(ui);
             }
             Action::Endpoint { id, p1, cp } => {
@@ -949,9 +1217,13 @@ impl Editor {
                 if first {
                     self.doc.checkpoint();
                     self.lifted = [id.clone()].into_iter().collect();
+                    // Lines hanging on this one's ends follow it.
+                    self.follow = links::followers(&self.doc.board.items, &self.lifted);
+                    self.lifted.extend(self.follow.iter().cloned());
                     self.request();
                 }
-                let mut shown = None;
+                // Fastens to a point close by (Shift: straight angles, loose).
+                let snap = if shift { None } else { self.snap_port(wx, wy, &id) };
                 if let Some(it) = self.doc.get_mut(&id)
                     && let Kind::Line(l) = &mut it.kind
                 {
@@ -960,19 +1232,23 @@ impl Editor {
                         let (ox, oy) = if p1 { (l.x2, l.y2) } else { (l.x1, l.y1) };
                         (px, py) = snap45(ox, oy, wx, wy);
                     }
-                    if p1 {
-                        l.x1 = px;
-                        l.y1 = py;
-                    } else {
-                        l.x2 = px;
-                        l.y2 = py;
+                    if let Some((_, p)) = &snap {
+                        (px, py) = *p;
                     }
-                    shown = Some(it.clone());
+                    let link = snap.as_ref().map(|(k, _)| k.clone());
+                    if p1 {
+                        (l.x1, l.y1, l.from) = (px, py, link);
+                    } else {
+                        (l.x2, l.y2, l.to) = (px, py, link);
+                    }
                 }
                 self.doc.changed();
-                if let Some(it) = shown {
-                    self.show_live(ui, &it);
-                }
+                let mut shown: Vec<Item> = self.doc.get(&id).cloned().into_iter().collect();
+                shown.extend(self.follow.iter().filter_map(|f| self.doc.get(f).cloned()));
+                self.show_live_many(ui, &shown);
+                let hot = snap.map(|(k, _)| k);
+                let target = hot.as_ref().map(|h| h.id.clone()).or_else(|| self.doc.top_at(wx, wy, 6.0 / z).filter(|i| linkable(i)).map(|i| i.id.clone()));
+                self.set_ports(ui, target.as_deref(), hot.as_ref());
                 self.sync_sel(ui);
             }
             Action::CreateShape { x0, y0, item } => {
@@ -990,16 +1266,36 @@ impl Editor {
                 self.show_live(ui, &it);
             }
             Action::CreateLine { item } => {
+                let me = item.id.clone();
+                let from_id = match &item.kind {
+                    Kind::Line(l) => l.from.as_ref().map(|f| f.id.clone()),
+                    _ => None,
+                };
+                let mut snap = if shift { None } else { self.snap_port(wx, wy, &me) };
+                // Not back onto the item it starts from.
+                if snap.as_ref().is_some_and(|(k, _)| Some(&k.id) == from_id.as_ref()) {
+                    snap = None;
+                }
+                let Action::CreateLine { item } = &mut self.action else { return };
                 if let Kind::Line(l) = &mut item.kind {
                     let (mut px, mut py) = (wx, wy);
                     if shift {
                         (px, py) = snap45(l.x1, l.y1, wx, wy);
                     }
+                    if let Some((_, p)) = &snap {
+                        (px, py) = *p;
+                    }
                     l.x2 = px;
                     l.y2 = py;
+                    l.to = snap.as_ref().map(|(k, _)| k.clone());
                 }
                 let it = item.clone();
                 self.show_live(ui, &it);
+                let hot = snap.map(|(k, _)| k);
+                let target = hot.as_ref().map(|h| h.id.clone()).or_else(|| {
+                    self.doc.top_at(wx, wy, 6.0 / z).filter(|i| linkable(i) && Some(&i.id) != from_id.as_ref()).map(|i| i.id.clone())
+                });
+                self.set_ports(ui, target.as_deref(), hot.as_ref());
             }
             Action::Laser => {
                 self.laser.push_back((wx, wy, Instant::now(), false));
@@ -1057,6 +1353,8 @@ impl Editor {
                     for i in self.doc.board.items.iter_mut().filter(|i| sel.contains(&i.id) && !i.locked) {
                         move_item(i, dx, dy);
                     }
+                    // A line moved without what it's fastened to comes loose.
+                    links::detach(&mut self.doc.board.items, &sel);
                     self.doc.changed();
                     self.drop_lift();
                     self.refresh(ui);
@@ -1066,24 +1364,22 @@ impl Editor {
             }
             Action::Resize { k, bb, orig, cp, nb, .. } => {
                 if cp {
-                    for o in orig {
-                        let Some(i) = self.doc.board.items.iter().position(|x| x.id == o.id) else { continue };
-                        let mut fresh = o.clone();
-                        scale_item(&mut fresh, bb, nb);
-                        if let (Kind::Text(t), Kind::Text(ot)) = (&mut fresh.kind, &o.kind)
-                            && (k == "e" || k == "w")
-                        {
-                            t.font_size = ot.font_size;
-                            t.h = measure_height(&t.text, t.w, t.font_size, t.bold);
-                        }
+                    for fresh in resized(&orig, bb, nb, k) {
+                        let Some(i) = self.doc.board.items.iter().position(|x| x.id == fresh.id) else { continue };
                         self.doc.board.items[i] = fresh;
                     }
                     self.doc.changed();
                     self.drop_lift();
+                    if self.editing.is_some() {
+                        // The text typed so far sets a text box's height.
+                        let t = s.get_edit_text().to_string();
+                        self.edit_changed(ui, &t);
+                    }
                     self.refresh(ui);
                 }
             }
             Action::Endpoint { cp, .. } => {
+                self.set_ports(ui, None, None);
                 if cp {
                     self.drop_lift();
                     self.refresh(ui);
@@ -1105,10 +1401,15 @@ impl Editor {
                 self.refresh(ui);
             }
             Action::CreateLine { mut item } => {
+                self.set_ports(ui, None, None);
                 if let Kind::Line(l) = &mut item.kind
+                    && l.to.is_none()
                     && (l.x2 - l.x1).hypot(l.y2 - l.y1) * self.view.z < 6.0
                 {
-                    l.x2 = l.x1 + 200.0;
+                    // A click: a line of a set length, out the way of the side it starts on.
+                    let (ox, oy) = l.from.as_ref().map(|f| links::outward(&f.side)).filter(|_| l.from.as_ref().is_some_and(|f| f.side.len() == 1 && "nesw".contains(f.side.as_str()))).unwrap_or((1.0, 0.0));
+                    l.x2 = l.x1 + 200.0 * ox;
+                    l.y2 = l.y1 + 200.0 * oy;
                 }
                 self.doc.checkpoint();
                 self.doc.add_items(vec![item], true);
@@ -1208,7 +1509,15 @@ impl Editor {
 
     fn sync_edit(&self, ui: &AppWindow) {
         let Some(e) = &self.editing else { return };
-        let Some(it) = self.doc.get(&e.id) else { return };
+        // While its box is resized, the text box follows the new size.
+        let during: Option<Item> = match &self.action {
+            Action::Resize { k, bb, orig, nb, cp: true, .. } => {
+                let mine: Vec<Item> = orig.iter().filter(|i| i.id == e.id).cloned().collect();
+                resized(&mine, *bb, *nb, k).pop()
+            }
+            _ => None,
+        };
+        let Some(it) = during.as_ref().or_else(|| self.doc.get(&e.id)) else { return };
         let s = self.st(ui);
         let z = self.view.z;
         let text = s.get_edit_text();

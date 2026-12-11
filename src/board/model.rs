@@ -134,6 +134,20 @@ pub struct Line {
     pub arrow_start: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub dash: bool,
+    /// What the start is fastened to (a side of an item, or another line's end).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Link>,
+    /// What the end is fastened to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Link>,
+}
+
+/// A line end fastened to `id`: side "n", "e", "s" or "w" of an item, or
+/// end "a" (start) or "b" (end) of another line.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Link {
+    pub id: String,
+    pub side: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

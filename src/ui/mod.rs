@@ -1399,6 +1399,123 @@ fn take_shot() {
                     println!("items after drawing: {}, undo: {}", e.doc.board.items.len(), e.doc.can_undo());
                 });
             }
+            // A stroke still being drawn, or lifted: the two pictures must match.
+            "ink" | "inkup" | "resize" | "resizeup" | "typeresize" => {
+                let typing = page == "typeresize";
+                let up = page.ends_with("up") || typing;
+                let text_only = page.contains("resize");
+                with_later(move |u| {
+                    let Some(e) = u.ed.as_mut() else { return };
+                    let w = u.win.clone_strong();
+                    if !text_only {
+                    e.set_tool(&w, "pen");
+                    e.opts.pen_size = 16.0;
+                    e.pointer(&w, 0, 1, 90.0, 150.0, 0);
+                    for i in 0..80 {
+                        let t = i as f32 / 79.0;
+                        e.pointer(&w, 2, 1, 90.0 + 1000.0 * t, 150.0 + 120.0 * (t * 9.0).sin(), 0);
+                    }
+                    if up {
+                        e.pointer(&w, 1, 1, 1090.0, 150.0 + 120.0 * 9f32.sin(), 0);
+                    }
+                    return;
+                    }
+                    // A text box widened from its right handle.
+                    e.set_tool(&w, "text");
+                    e.pointer(&w, 0, 1, 300.0, 500.0, 0);
+                    e.pointer(&w, 1, 1, 300.0, 500.0, 0);
+                    w.global::<State>().set_edit_text("Ali".into());
+                    e.edit_changed(&w, "Ali");
+                    if !typing {
+                        e.commit_edit(&w);
+                        e.set_tool(&w, "select");
+                    }
+                    let bb = e.doc.selected().first().map(|i| crate::board::geom::bbox(i));
+                    if let Some(bb) = bb {
+                        let (x, y) = e.view.to_screen(bb.right(), bb.cy());
+                        e.pointer(&w, 0, 1, x, y, 0);
+                        e.pointer(&w, 2, 1, x + 150.0, y, 0);
+                        e.pointer(&w, 2, 1, x + 300.0, y, 0);
+                        if up {
+                            e.pointer(&w, 1, 1, x + 300.0, y, 0);
+                        }
+                    }
+                });
+            }
+            // Lines fastened to boxes and to each other.
+            "ports" | "links" | "linkslive" | "group" => {
+                let page3 = page.clone();
+                with_later(move |u| {
+                    let Some(e) = u.ed.as_mut() else { return };
+                    let w = u.win.clone_strong();
+                    use crate::board::links::port;
+                    let grab = |e: &mut crate::ui::editor::Editor, id: &str, side: &str| {
+                        let it = e.doc.get(id).unwrap().clone();
+                        let (x, y) = port(&it, side).unwrap();
+                        let (sx, sy) = e.view.to_screen(x, y);
+                        let (ox, oy) = crate::board::links::outward(side);
+                        (sx + ox * 20.0, sy + oy * 20.0)
+                    };
+                    let shape_at = |e: &mut crate::ui::editor::Editor, x: f32, y: f32| -> String {
+                        e.set_tool(&w, "shape");
+                        e.pointer(&w, 0, 1, x, y, 0);
+                        e.pointer(&w, 1, 1, x, y, 0);
+                        e.doc.board.items.last().unwrap().id.clone()
+                    };
+                    let a = shape_at(e, 250.0, 300.0);
+                    e.set_tool(&w, "select");
+                    // Hover the box: its pull handles show.
+                    e.pointer(&w, 2, 0, 250.0, 300.0, 0);
+                    if page3 == "ports" {
+                        return;
+                    }
+                    let (gx, gy) = grab(e, &a, "e");
+                    e.pointer(&w, 2, 0, gx, gy, 0);
+                    e.pointer(&w, 0, 1, gx, gy, 0);
+                    e.pointer(&w, 2, 1, 500.0, 330.0, 0);
+                    e.pointer(&w, 2, 1, 650.0, 360.0, 0);
+                    e.pointer(&w, 1, 1, 650.0, 360.0, 0);
+                    let l1 = e.doc.board.items.last().unwrap().id.clone();
+                    let b = shape_at(e, 950.0, 520.0);
+                    e.set_tool(&w, "select");
+                    e.pointer(&w, 2, 0, 950.0, 520.0, 0);
+                    let (gx, gy) = grab(e, &b, "w");
+                    e.pointer(&w, 2, 0, gx, gy, 0);
+                    e.pointer(&w, 0, 1, gx, gy, 0);
+                    e.pointer(&w, 2, 1, 760.0, 420.0, 0);
+                    // Near the first line's free end: it fastens there.
+                    e.pointer(&w, 2, 1, 655.0, 364.0, 0);
+                    e.pointer(&w, 1, 1, 655.0, 364.0, 0);
+                    if page3 == "group" {
+                        e.doc.set_selection([a.clone(), b.clone()]);
+                        e.doc.group(true);
+                        e.doc.set_selection([a.clone()]);
+                        println!("group: picking one box selects {}", e.doc.sel.len());
+                    }
+                    // Move the first box down.
+                    let it = e.doc.get(&a).unwrap().clone();
+                    let bb = crate::board::geom::bbox(&it);
+                    let (x, y) = e.view.to_screen(bb.cx(), bb.cy());
+                    e.pointer(&w, 2, 0, x, y, 0);
+                    e.pointer(&w, 0, 1, x, y, 0);
+                    e.pointer(&w, 2, 1, x + 20.0, y + 80.0, 0);
+                    e.pointer(&w, 2, 1, x + 40.0, y + 170.0, 0);
+                    if page3 != "linkslive" {
+                        e.pointer(&w, 1, 1, x + 40.0, y + 170.0, 0);
+                    } else {
+                        let st = w.global::<State>();
+                        println!("lift on {} at {:?},{:?}  live on {}  sel y {:?}", st.get_lift_on(), st.get_lift_x(), st.get_lift_y(), st.get_live_on(), st.get_sel_y());
+                    }
+                    for it in &e.doc.board.items {
+                        if let Kind::Line(l) = &it.kind {
+                            println!("line {} from {:?} to {:?} ({:.0},{:.0})-({:.0},{:.0})", &it.id[..4], l.from.as_ref().map(|k| (&k.id[..4], &k.side)), l.to.as_ref().map(|k| (&k.id[..4], &k.side)), l.x1, l.y1, l.x2, l.y2);
+                        } else {
+                            println!("item {}", &it.id[..4]);
+                        }
+                    }
+                    let _ = (l1, b);
+                });
+            }
             // Pans in small steps (each picture reuses the last one's pixels).
             "pan" => {
                 for i in 1..=12 {

@@ -83,7 +83,7 @@ impl B {
         self.shape(shape, x, y, w, h, text, fill, stroke, 2.5, 20.0, "#1f1f1f", false);
     }
     fn line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, c: &str, sw: f32, arrow: bool, dash: bool) {
-        self.push(Kind::Line(Line { x1, y1, x2, y2, stroke: c.into(), sw, arrow_end: arrow, arrow_start: false, dash }));
+        self.push(Kind::Line(Line { x1, y1, x2, y2, stroke: c.into(), sw, arrow_end: arrow, arrow_start: false, dash, from: None, to: None }));
     }
     fn arrow(&mut self, x1: f32, y1: f32, x2: f32, y2: f32) {
         self.line(x1, y1, x2, y2, "#495057", 3.0, true, false);

@@ -18,7 +18,7 @@ pub fn recognize(s: &Stroke) -> Option<Kind> {
     let len: f32 = pts.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
     let chord = (last.x - first.x).hypot(last.y - first.y);
     if len > 0.0 && chord / len > 0.94 {
-        return Some(Kind::Line(Line { x1: first.x, y1: first.y, x2: last.x, y2: last.y, stroke: s.color.clone(), sw: s.size, arrow_end: false, arrow_start: false, dash: false }));
+        return Some(Kind::Line(Line { x1: first.x, y1: first.y, x2: last.x, y2: last.y, stroke: s.color.clone(), sw: s.size, arrow_end: false, arrow_start: false, dash: false, from: None, to: None }));
     }
     if chord > diag * 0.25 {
         return None;

@@ -436,6 +436,14 @@ component SelBar inherits Float {
             clicked => { Api.act("edit-text", ""); }
         }
         if !State.sel-locked: VSep { }
+        // Several things as one (or apart again).
+        if !State.sel-locked && (State.sel-count > 1 || State.sel-grouped): IconBtn {
+            size: 32px;
+            icon: Icons.group;
+            on: State.sel-grouped;
+            tip: State.sel-grouped ? @tr("Ungroup") + "  Ctrl+Shift+G" : @tr("Group") + "  Ctrl+G";
+            clicked => { Api.act(State.sel-grouped ? "ungroup" : "group", ""); }
+        }
         IconBtn { size: 32px; icon: Icons.copy; tip: @tr("Duplicate"); visible: !State.sel-locked; clicked => { Api.act("duplicate", ""); } }
         IconBtn { size: 32px; icon: State.sel-locked ? Icons.unlock : Icons.lock; on: State.sel-locked; tip: State.sel-locked ? @tr("Unlock") : @tr("Lock"); clicked => { Api.act("lock", ""); } }
         IconBtn { size: 32px; icon: Icons.trash; tip: @tr("Delete"); tint: Theme.danger; visible: !State.sel-locked; clicked => { Api.act("delete", ""); } }
@@ -558,8 +566,12 @@ export component Editor inherits Rectangle {
                 image-fit: fill;
             }
             for c in State.ink: Path {
-                width: canvas.width;
-                height: canvas.height;
+                // Slint fits a path inside its stroke width: grow by it so the
+                // path lands on the very pixels the board draws.
+                x: -(State.ink-width) / 2;
+                y: -(State.ink-width) / 2;
+                width: canvas.width + State.ink-width;
+                height: canvas.height + State.ink-width;
                 viewbox-x: 0;
                 viewbox-y: 0;
                 viewbox-width: canvas.width / 1px;
@@ -571,8 +583,10 @@ export component Editor inherits Rectangle {
                 stroke-line-cap: State.ink-butt ? butt : round;
             }
             if State.lasso != "": Path {
-                width: canvas.width;
-                height: canvas.height;
+                x: -(1.5px) / 2;
+                y: -(1.5px) / 2;
+                width: canvas.width + 1.5px;
+                height: canvas.height + 1.5px;
                 viewbox-x: 0;
                 viewbox-y: 0;
                 viewbox-width: canvas.width / 1px;
@@ -583,8 +597,10 @@ export component Editor inherits Rectangle {
                 stroke-width: 1.5px;
             }
             if State.laser != "": Path {
-                width: canvas.width;
-                height: canvas.height;
+                x: -(10px) / 2;
+                y: -(10px) / 2;
+                width: canvas.width + 10px;
+                height: canvas.height + 10px;
                 viewbox-x: 0;
                 viewbox-y: 0;
                 viewbox-width: canvas.width / 1px;
@@ -595,8 +611,10 @@ export component Editor inherits Rectangle {
                 stroke-line-cap: round;
             }
             if State.laser != "": Path {
-                width: canvas.width;
-                height: canvas.height;
+                x: -(3.5px) / 2;
+                y: -(3.5px) / 2;
+                width: canvas.width + 3.5px;
+                height: canvas.height + 3.5px;
                 viewbox-x: 0;
                 viewbox-y: 0;
                 viewbox-width: canvas.width / 1px;
@@ -647,6 +665,19 @@ export component Editor inherits Rectangle {
                     border-width: 2px;
                     border-color: Theme.accent;
                 }
+            }
+            // Points to fasten lines to.
+            for p in State.ports: Rectangle {
+                x: p.x - self.width / 2;
+                y: p.y - self.height / 2;
+                width: p.hot ? 14px : p.grab ? 12px : 9px;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: p.hot ? Theme.accent : #ffffff;
+                border-width: p.hot ? 3px : 1.5px;
+                border-color: p.hot ? #ffffff : Theme.accent;
+                drop-shadow-blur: p.hot ? 6px : 0px;
+                drop-shadow-color: Theme.accent.with-alpha(0.5);
             }
             ta := TouchArea {
                 mouse-cursor: State.cursor == "crosshair" ? MouseCursor.crosshair : State.cursor == "grab" ? MouseCursor.grab

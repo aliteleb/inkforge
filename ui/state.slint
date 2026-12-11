@@ -30,6 +30,9 @@ export struct ChartRow {
 }
 
 export struct ShortcutRow { keys: string, what: string }
+/// A point to fasten a line to. grab: a handle just outside an item to pull
+/// a new line from; hot: where the line being drawn will fasten.
+export struct Port { x: length, y: length, hot: bool, grab: bool }
 
 export global State {
     // ---------------------------------------------------------- window
@@ -99,6 +102,8 @@ export global State {
     in property <length> live-y;
     in property <length> live-w;
     in property <length> live-h;
+    // Points to fasten lines to (window pixels).
+    in property <[Port]> ports;
     // The stroke being drawn: chunks of path (the last one grows).
     in property <[string]> ink;
     in property <color> ink-color;
