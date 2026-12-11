@@ -1,0 +1,29 @@
+export global Theme {
+    /// Light UI (the saved "light" setting); dark by default.
+    in-out property <bool> light;
+    /// Right-to-left (Arabic): the window's content is mirrored with `flip`,
+    /// and texts and pictures mirror back.
+    in-out property <bool> rtl;
+    out property <percent> flip: rtl ? -100% : 100%;
+    out property <string> font: rtl ? "Vazirmatn" : "Segoe UI Variable Text";
+    out property <string> title-font: rtl ? "Lalezar" : font;
+    out property <length> r: 5px;
+    out property <color> bg: light ? #f3f4f6 : #0b0c0e;
+    out property <color> bg2: light ? #ebedf0 : #111215;
+    out property <color> panel: light ? #ffffff : #1a1b1f;
+    out property <color> panel2: light ? #f1f2f4 : #222328;
+    out property <color> panel3: light ? #e6e8eb : #2b2c32;
+    out property <color> line: light ? #e3e5e8 : #24252a;
+    out property <color> line2: light ? #d3d6db : #33343a;
+    out property <color> text: light ? #16181c : #f2f3f5;
+    out property <color> text2: light ? #464a52 : #b9bbc1;
+    out property <color> muted: light ? #7a7e87 : #8b8d94;
+    out property <color> accent: #3b82f6;
+    out property <color> accent-soft: light ? #3b82f61f : #3b82f62e;
+    out property <color> on-accent: #ffffff;
+    out property <color> ok: #3fd27a;
+    out property <color> danger: #ff5a6a;
+    out property <color> shadow: light ? #0000002a : #00000088;
+    /// Floating bars over the board.
+    out property <color> float: light ? #fffffff2 : #1a1b1ff0;
+}

@@ -1,0 +1,711 @@
+# Arabic translation of InkForge.
+# Used by the .slint files (@tr) and by Rust (crate::i18n::tr).
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+
+msgid "\"{}\" goes to the Recycle Bin."
+msgstr "‏ستُنقل \"{}\" إلى سلة المحذوفات."
+
+msgid "Add a desktop shortcut"
+msgstr "‏إضافة اختصار على سطح المكتب"
+
+msgid "Add a note here"
+msgstr "‏إضافة ملاحظة هنا"
+
+msgid "Add column"
+msgstr "‏إضافة عمود"
+
+msgid "Add row"
+msgstr "‏إضافة صف"
+
+msgid "Adding it to the Start menu"
+msgstr "‏إضافته إلى قائمة ابدأ"
+
+msgid "All templates"
+msgstr "‏كل القوالب"
+
+msgid "Also delete my boards and settings"
+msgstr "‏حذف لوحاتي وإعداداتي أيضًا"
+
+msgid "An endless whiteboard for drawing, notes, tables and charts."
+msgstr "‏سبورة بلا حدود للرسم والملاحظات والجداول والرسوم البيانية."
+
+msgid "An update is ready"
+msgstr "‏يتوفر تحديث جديد"
+
+msgid "Area"
+msgstr "‏مساحة"
+
+msgid "Arrow at end"
+msgstr "‏سهم في النهاية"
+
+msgid "Arrow at start"
+msgstr "‏سهم في البداية"
+
+msgid "Background"
+msgstr "‏الخلفية"
+
+msgid "Bars"
+msgstr "‏أعمدة"
+
+msgid "Bigger text"
+msgstr "‏تكبير النص"
+
+msgid "Boards"
+msgstr "‏اللوحات"
+
+msgid "Bold"
+msgstr "‏عريض"
+
+msgid "Bring to front"
+msgstr "‏إحضار إلى الأمام"
+
+msgid "COLOR"
+msgstr "‏اللون"
+
+msgid "Cancel"
+msgstr "‏إلغاء"
+
+msgid "Center"
+msgstr "‏توسيط"
+
+msgid "Change"
+msgstr "‏تغيير"
+
+msgid "Chart"
+msgstr "‏رسم بياني"
+
+msgid "Check for updates automatically"
+msgstr "‏التحقق من التحديثات تلقائيًا"
+
+msgid "Check now"
+msgstr "‏تحقق الآن"
+
+msgid "Checking…"
+msgstr "‏جارٍ التحقق…"
+
+msgid "Clear all ink"
+msgstr "‏مسح كل الحبر"
+
+msgid "Clear all ink?"
+msgstr "‏مسح كل الحبر؟"
+
+msgid "Clear ink"
+msgstr "‏مسح الحبر"
+
+msgid "Click the board to place a note. Double-click empty space also makes one."
+msgstr "‏انقر على اللوحة لوضع ملاحظة. النقر المزدوج على مساحة فارغة يضيف واحدة أيضًا."
+
+msgid "Close"
+msgstr "‏إغلاق"
+
+msgid "Closing InkForge"
+msgstr "‏جارٍ إغلاق InkForge"
+
+msgid "Columns"
+msgstr "‏الأعمدة"
+
+msgid "Connecting"
+msgstr "‏الاتصال"
+
+msgid "Copied as a picture"
+msgstr "‏نُسخت كصورة"
+
+msgid "Copy"
+msgstr "‏نسخ"
+
+msgid "Copy / cut / paste"
+msgstr "‏نسخ / قص / لصق"
+
+msgid "Copy as picture"
+msgstr "‏نسخ كصورة"
+
+msgid "Copying InkForge"
+msgstr "‏جارٍ نسخ InkForge"
+
+msgid "Copying failed"
+msgstr "‏تعذّر النسخ"
+
+msgid "Couldn't check. Try again later."
+msgstr "‏تعذّر التحقق. حاول لاحقًا."
+
+msgid "Couldn't copy InkForge into place: {}"
+msgstr "‏تعذّر نسخ InkForge إلى مكانه: {}"
+
+msgid "Couldn't remove InkForge"
+msgstr "‏تعذّرت إزالة InkForge"
+
+msgid "Custom color"
+msgstr "‏لون مخصص"
+
+msgid "Cut"
+msgstr "‏قص"
+
+msgid "Dark"
+msgstr "‏داكن"
+
+msgid "Dark board"
+msgstr "‏لوحة داكنة"
+
+msgid "Dashed"
+msgstr "‏متقطع"
+
+msgid "Data folder"
+msgstr "‏مجلد البيانات"
+
+msgid "Delete"
+msgstr "‏حذف"
+
+msgid "Delete board?"
+msgstr "‏حذف اللوحة؟"
+
+msgid "Delete column"
+msgstr "‏حذف العمود"
+
+msgid "Delete row"
+msgstr "‏حذف الصف"
+
+msgid "Done"
+msgstr "‏تم"
+
+msgid "Donut"
+msgstr "‏حلقي"
+
+msgid "Dots"
+msgstr "‏نقاط"
+
+msgid "Downloading"
+msgstr "‏التنزيل"
+
+msgid "Downloading the update"
+msgstr "‏جارٍ تنزيل التحديث"
+
+msgid "Drag a copy"
+msgstr "‏سحب نسخة"
+
+msgid "Drag over strokes to erase them."
+msgstr "‏اسحب فوق الخطوط لمسحها."
+
+msgid "Drop pictures or boards here"
+msgstr "‏أفلت الصور أو اللوحات هنا"
+
+msgid "Duplicate"
+msgstr "‏تكرار"
+
+msgid "Edit chart"
+msgstr "‏تعديل الرسم البياني"
+
+msgid "Edit text"
+msgstr "‏تعديل النص"
+
+msgid "Eraser"
+msgstr "‏الممحاة"
+
+msgid "Every pen and highlighter stroke on this board is removed. You can undo it."
+msgstr "‏ستُزال كل خطوط القلم والمحدِّد من هذه اللوحة. يمكنك التراجع عن ذلك."
+
+msgid "Export"
+msgstr "‏تصدير"
+
+msgid "Export failed"
+msgstr "‏تعذّر التصدير"
+
+msgid "Export selection"
+msgstr "‏تصدير التحديد"
+
+msgid "Exported"
+msgstr "‏تم التصدير"
+
+msgid "FILL"
+msgstr "‏التعبئة"
+
+msgid "Fill"
+msgstr "‏التعبئة"
+
+msgid "Fit / 100%"
+msgstr "‏ملاءمة / ‎100%"
+
+msgid "Fit to content"
+msgstr "‏ملاءمة المحتوى"
+
+msgid "Forgetting board files"
+msgstr "‏إلغاء ربط ملفات اللوحات"
+
+msgid "GitHub's answer couldn't be read"
+msgstr "‏تعذّرت قراءة رد GitHub"
+
+msgid "Grid"
+msgstr "‏شبكة"
+
+msgid "Group"
+msgstr "‏تجميع"
+
+msgid "Group / ungroup"
+msgstr "‏تجميع / فك التجميع"
+
+msgid "Header row"
+msgstr "‏صف العناوين"
+
+msgid "Highlighter"
+msgstr "‏المحدِّد"
+
+msgid "Horizontal"
+msgstr "‏أفقي"
+
+msgid "Image"
+msgstr "‏صورة"
+
+msgid "Ink to shape"
+msgstr "‏تحويل الرسم إلى أشكال"
+
+msgid "InkForge Setup"
+msgstr "‏إعداد InkForge"
+
+msgid "InkForge board"
+msgstr "‏لوحة InkForge"
+
+msgid "InkForge board file (.inkb)"
+msgstr "‏ملف لوحة InkForge ‏(‎.inkb‎)"
+
+msgid "InkForge can't create this folder. Pick another one."
+msgstr "‏لا يستطيع InkForge إنشاء هذا المجلد. اختر مجلدًا آخر."
+
+msgid "InkForge is ready"
+msgstr "‏InkForge جاهز"
+
+msgid "InkForge is removed"
+msgstr "‏أُزيل InkForge"
+
+msgid "InkForge is still running. Close it, then try again."
+msgstr "‏ما زال InkForge يعمل. أغلقه ثم حاول مرة أخرى."
+
+msgid "InkForge keeps its settings next to itself, so it needs a folder you can write to."
+msgstr "‏يحتاج InkForge إلى مجلد يمكنك الكتابة فيه."
+
+msgid "InkForge leaves this PC. Your boards can stay for next time."
+msgstr "‏سيُزال InkForge من هذا الجهاز. يمكن أن تبقى لوحاتك للمرة القادمة."
+
+msgid "InkForge {}"
+msgstr "‏InkForge {}"
+
+msgid "Insert"
+msgstr "‏إدراج"
+
+msgid "Insert chart"
+msgstr "‏إدراج رسم بياني"
+
+msgid "Insert image"
+msgstr "‏إدراج صورة"
+
+msgid "Insert table"
+msgstr "‏إدراج جدول"
+
+msgid "Install"
+msgstr "‏تثبيت"
+
+msgid "Install InkForge"
+msgstr "‏تثبيت InkForge"
+
+msgid "Install an older version?"
+msgstr "‏تثبيت إصدار أقدم؟"
+
+msgid "Install anyway"
+msgstr "‏التثبيت على أي حال"
+
+msgid "Installing InkForge…"
+msgstr "‏جارٍ تثبيت InkForge…"
+
+msgid "Installs in {}"
+msgstr "‏يُثبَّت في {}"
+
+msgid "It's in the Start menu. Double-click a board file to open it."
+msgstr "‏تجده في قائمة ابدأ. انقر نقرًا مزدوجًا على ملف لوحة لفتحه."
+
+msgid "Item"
+msgstr "‏عنصر"
+
+msgid "JPEG picture"
+msgstr "‏صورة JPEG"
+
+msgid "JPG picture"
+msgstr "‏صورة JPG"
+
+msgid "Just now"
+msgstr "‏الآن"
+
+msgid "Keep InkForge"
+msgstr "‏الإبقاء على InkForge"
+
+msgid "Keyboard shortcuts"
+msgstr "‏اختصارات لوحة المفاتيح"
+
+msgid "LOOK"
+msgstr "‏المظهر"
+
+msgid "Language"
+msgstr "‏اللغة"
+
+msgid "Laser pointer"
+msgstr "‏مؤشر الليزر"
+
+msgid "Lasso select"
+msgstr "‏التحديد الحر"
+
+msgid "Later"
+msgstr "‏لاحقًا"
+
+msgid "Light"
+msgstr "‏فاتح"
+
+msgid "Line"
+msgstr "‏خطي"
+
+msgid "Line / arrow"
+msgstr "‏خط / سهم"
+
+msgid "Lines"
+msgstr "‏سطور"
+
+msgid "Lock"
+msgstr "‏قفل"
+
+msgid "MORE"
+msgstr "‏المزيد"
+
+msgid "More"
+msgstr "‏المزيد"
+
+msgid "New board"
+msgstr "‏لوحة جديدة"
+
+msgid "No boards match your search."
+msgstr "‏لا توجد لوحات تطابق بحثك."
+
+msgid "No boards yet. Start a new one or pick a template."
+msgstr "‏لا توجد لوحات بعد. ابدأ لوحة جديدة أو اختر قالبًا."
+
+msgid "OUTLINE"
+msgstr "‏الحدود"
+
+msgid "Once a day, when InkForge starts."
+msgstr "‏مرة في اليوم عند تشغيل InkForge."
+
+msgid "Only the selection"
+msgstr "‏التحديد فقط"
+
+msgid "Open"
+msgstr "‏فتح"
+
+msgid "Open InkForge"
+msgstr "‏فتح InkForge"
+
+msgid "Open board"
+msgstr "‏فتح لوحة"
+
+msgid "Open file"
+msgstr "‏فتح ملف"
+
+msgid "PATTERN"
+msgstr "‏النمط"
+
+msgid "PDF document"
+msgstr "‏مستند PDF"
+
+msgid "PNG picture"
+msgstr "‏صورة PNG"
+
+msgid "Pan"
+msgstr "‏تحريك"
+
+msgid "Paste"
+msgstr "‏لصق"
+
+msgid "Pen"
+msgstr "‏القلم"
+
+msgid "Pictures"
+msgstr "‏الصور"
+
+msgid "Pie"
+msgstr "‏دائري"
+
+msgid "Plain"
+msgstr "‏سادة"
+
+msgid "REACTIONS"
+msgstr "‏التفاعلات"
+
+msgid "RECENT"
+msgstr "‏الأحدث"
+
+msgid "Reactions"
+msgstr "‏التفاعلات"
+
+msgid "Redo"
+msgstr "‏إعادة"
+
+msgid "Registering with Windows"
+msgstr "‏التسجيل في Windows"
+
+msgid "Reinstall"
+msgstr "‏إعادة التثبيت"
+
+msgid "Reinstall InkForge"
+msgstr "‏إعادة تثبيت InkForge"
+
+msgid "Remove"
+msgstr "‏إزالة"
+
+msgid "Remove InkForge"
+msgstr "‏إزالة InkForge"
+
+msgid "Remove InkForge?"
+msgstr "‏إزالة InkForge؟"
+
+msgid "Removing InkForge from Windows"
+msgstr "‏إزالة InkForge من Windows"
+
+msgid "Removing InkForge…"
+msgstr "‏جارٍ إزالة InkForge…"
+
+msgid "Removing shortcuts"
+msgstr "‏إزالة الاختصارات"
+
+msgid "Rename"
+msgstr "‏إعادة تسمية"
+
+msgid "Rename board"
+msgstr "‏إعادة تسمية اللوحة"
+
+msgid "Row"
+msgstr "‏صف"
+
+msgid "Rows"
+msgstr "‏الصفوف"
+
+msgid "SHAPE"
+msgstr "‏الشكل"
+
+msgid "SIZE"
+msgstr "‏الحجم"
+
+msgid "START"
+msgstr "‏ابدأ"
+
+msgid "Save"
+msgstr "‏حفظ"
+
+msgid "Save as file"
+msgstr "‏حفظ كملف"
+
+msgid "Save board"
+msgstr "‏حفظ اللوحة"
+
+msgid "Saved"
+msgstr "‏تم الحفظ"
+
+msgid "Saving failed"
+msgstr "‏تعذّر الحفظ"
+
+msgid "Saving the update failed: {}"
+msgstr "‏تعذّر حفظ التحديث: {}"
+
+msgid "Search boards"
+msgstr "‏البحث في اللوحات"
+
+msgid "Select"
+msgstr "‏تحديد"
+
+msgid "Select all"
+msgstr "‏تحديد الكل"
+
+msgid "Send to back"
+msgstr "‏إرسال إلى الخلف"
+
+msgid "Send to back / bring to front"
+msgstr "‏إرسال للخلف / إحضار للأمام"
+
+msgid "Series"
+msgstr "‏سلسلة"
+
+msgid "Settings"
+msgstr "‏الإعدادات"
+
+msgid "Setup couldn't finish"
+msgstr "‏تعذّر إكمال الإعداد"
+
+msgid "Shape"
+msgstr "‏الشكل"
+
+msgid "Shapes"
+msgstr "‏الأشكال"
+
+msgid "Show"
+msgstr "‏عرض"
+
+msgid "Smaller text"
+msgstr "‏تصغير النص"
+
+msgid "Starting the update failed: {}"
+msgstr "‏تعذّر بدء التحديث: {}"
+
+msgid "Sticky note"
+msgstr "‏ملاحظة لاصقة"
+
+msgid "Straight lines, even shapes"
+msgstr "‏خطوط مستقيمة وأشكال متناسقة"
+
+msgid "THICKNESS"
+msgstr "‏السُّمك"
+
+msgid "Table"
+msgstr "‏جدول"
+
+msgid "Templates"
+msgstr "‏القوالب"
+
+msgid "Text"
+msgstr "‏نص"
+
+msgid "Thanks for using InkForge."
+msgstr "‏شكرًا لاستخدامك InkForge."
+
+msgid "That file isn't a board InkForge can read."
+msgstr "‏هذا الملف ليس لوحة يستطيع InkForge قراءتها."
+
+msgid "That isn't a color (try #4f6bed)."
+msgstr "‏هذا ليس لونًا (جرّب ‎#4f6bed)."
+
+msgid "That picture couldn't be read."
+msgstr "‏تعذّرت قراءة هذه الصورة."
+
+msgid "The board couldn't be deleted."
+msgstr "‏تعذّر حذف اللوحة."
+
+msgid "The board is empty."
+msgstr "‏اللوحة فارغة."
+
+msgid "The download isn't a program. Try again later."
+msgstr "‏الملف الذي نُزِّل ليس برنامجًا. حاول لاحقًا."
+
+msgid "The server answered {}"
+msgstr "‏ردّ الخادم بـ {}"
+
+msgid "Theme"
+msgstr "‏السمة"
+
+msgid "Thickness"
+msgstr "‏السُّمك"
+
+msgid "This board couldn't be opened."
+msgstr "‏تعذّر فتح هذه اللوحة."
+
+msgid "Title"
+msgstr "‏العنوان"
+
+msgid "Try again"
+msgstr "‏حاول مرة أخرى"
+
+msgid "UPDATES"
+msgstr "‏التحديثات"
+
+msgid "Undo"
+msgstr "‏تراجع"
+
+msgid "Undo / redo"
+msgstr "‏تراجع / إعادة"
+
+msgid "Ungroup"
+msgstr "‏فك التجميع"
+
+msgid "Unlock"
+msgstr "‏إلغاء القفل"
+
+msgid "Untitled board"
+msgstr "‏لوحة بلا عنوان"
+
+msgid "Update"
+msgstr "‏تحديث"
+
+msgid "Update InkForge"
+msgstr "‏تحديث InkForge"
+
+msgid "Update now"
+msgstr "‏التحديث الآن"
+
+msgid "Updating InkForge…"
+msgstr "‏جارٍ تحديث InkForge…"
+
+msgid "Use"
+msgstr "‏استخدام"
+
+msgid "Version"
+msgstr "‏الإصدار"
+
+msgid "Version {} is already installed. Install it again? Your boards stay."
+msgstr "‏الإصدار {} مثبّت بالفعل. هل تريد تثبيته مرة أخرى؟ ستبقى لوحاتك."
+
+msgid "Version {} is installed, which is newer than this one ({})."
+msgstr "‏الإصدار المثبّت {} أحدث من هذا الإصدار ({})."
+
+msgid "Version {} is installed. This updates it to {}. Your boards stay."
+msgstr "‏الإصدار المثبّت {}، وسيُحدَّث إلى {}. ستبقى لوحاتك."
+
+msgid "Version {} is ready."
+msgstr "‏الإصدار {} جاهز."
+
+msgid "Waiting for the answer"
+msgstr "‏انتظار الرد"
+
+msgid "Where should InkForge go?"
+msgstr "‏أين يُثبَّت InkForge؟"
+
+msgid "White boards show dark, with black ink shown light."
+msgstr "‏تظهر اللوحات البيضاء داكنة، ويظهر الحبر الأسود فاتحًا."
+
+msgid "Yesterday"
+msgstr "‏أمس"
+
+msgid "You have the latest version."
+msgstr "‏لديك أحدث إصدار."
+
+msgid "You have {}"
+msgstr "‏لديك {}"
+
+msgid "Your boards"
+msgstr "‏لوحاتك"
+
+msgid "Your boards are kept here."
+msgstr "‏تُحفظ لوحاتك هنا."
+
+msgid "Zoom"
+msgstr "‏تكبير وتصغير"
+
+msgid "Zoom in"
+msgstr "‏تكبير"
+
+msgid "Zoom out"
+msgstr "‏تصغير"
+
+msgid "bad address {}"
+msgstr "‏عنوان غير صالح {}"
+
+msgid "copy"
+msgstr "‏نسخة"
+
+msgid "{} boards from DWS Whiteboard were added"
+msgstr "‏أُضيفت {} لوحة من DWS Whiteboard"
+
+msgid "{} days ago"
+msgstr "‏منذ {} أيام"
+
+msgid "{} failed ({})"
+msgstr "‏تعذّر {} ‏({})"
+
+msgid "{} h ago"
+msgstr "‏منذ {} ساعة"
+
+msgid "{} min ago"
+msgstr "‏منذ {} دقيقة"

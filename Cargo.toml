@@ -1,0 +1,46 @@
+[package]
+name = "inkforge"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+slint = { version = "1.19", features = ["raw-window-handle-06", "unstable-winit-030"] }
+raw-window-handle = "0.6"
+# The board is drawn with tiny-skia on worker threads; text is laid out with
+# parley and its glyph outlines come from swash (both already part of Slint).
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd", "png-format"] }
+parley = "0.12"
+swash = "0.2.10"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1.0"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "webp"] }
+miniz_oxide = "0.8"
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_Networking_WinHttp", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_Input_Pointer", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_Ole", "Win32_System_Memory", "Win32_System_DataExchange", "Win32_UI_Shell_PropertiesSystem", "Win32_Security"] }
+
+[build-dependencies]
+embed-resource = "3"
+slint-build = "1.19"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+# Development builds (scripts/dev.ps1): our code lightly optimized and
+# incremental; libraries optimized once, so drawing stays smooth.
+[profile.dev]
+opt-level = 1
+debug = false
+incremental = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.build-override]
+opt-level = 2
+
+[profile.release.build-override]
+opt-level = 2

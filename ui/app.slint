@@ -1,0 +1,109 @@
+import "../assets/fonts/vazirmatn.ttf";
+import "../assets/fonts/lalezar.ttf";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { State, Api } from "state.slint";
+import { Icon, T, Toast } from "widgets.slint";
+import { Home } from "pages/home.slint";
+import { Editor } from "pages/editor.slint";
+import { SettingsDialog, RenameDialog, ConfirmDialog, TemplatesDialog, TableDialog, ChartDialog, ExportDialog, ShortcutsDialog, UpdateDialog, ColorDialog } from "dialogs.slint";
+
+export { Theme, State, Api }
+export { SetupWindow } from "setup.slint";
+
+component CapBtn inherits Rectangle {
+    in property <string> icon;
+    in property <bool> danger;
+    in property <bool> hover-in;
+    in property <bool> pressed-in;
+    property <bool> hot: cta.has-hover || hover-in;
+    callback clicked;
+    width: 46px;
+    background: cta.pressed || pressed-in ? (danger ? #c50f1f : Theme.panel3) : hot ? (danger ? #e81123 : Theme.panel2) : transparent;
+    cta := TouchArea { clicked => { root.clicked(); } }
+    Icon { x: 15px; d: root.icon; size: 15px; weight: 1.5px; color: hot && danger ? #ffffff : hot ? Theme.text : Theme.text2; }
+}
+
+component TitleBar inherits Rectangle {
+    height: 40px;
+    background: Theme.bg;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    WindowMoveArea {
+        TouchArea { double-clicked => { Api.maximize(); } }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Image { source: @image-url("../assets/app/icon.png"); width: 22px; height: 22px; }
+        }
+        T {
+            text: State.page == 1 ? "InkForge  ·  " + State.board-name : "InkForge";
+            font-size: 13px;
+            font-weight: 700;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        CapBtn { icon: Icons.min; clicked => { Api.minimize(); } }
+        CapBtn {
+            icon: State.maximized ? Icons.restore : Icons.max;
+            hover-in: State.max-hover;
+            pressed-in: State.max-pressed;
+            clicked => { Api.maximize(); }
+        }
+        CapBtn { icon: Icons.close; danger: true; clicked => { Api.close(); } }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: State.page == 1 ? State.board-name + " - InkForge" : "InkForge";
+    icon: @image-url("../assets/app/icon.png");
+    preferred-width: 1240px;
+    preferred-height: 800px;
+    min-width: 820px;
+    min-height: 560px;
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    default-font-size: 13px;
+    no-frame: true;
+    resize-border-width: 0px;
+
+    VerticalLayout {
+        TitleBar { transform-scale-x: Theme.flip; }
+        Rectangle {
+            vertical-stretch: 1;
+            transform-scale-x: Theme.flip;
+            if State.page == 0: Home { }
+            if State.page == 1: Editor { }
+
+            if State.dialog == 1: SettingsDialog { }
+            if State.dialog == 2: RenameDialog { }
+            if State.dialog == 3: ConfirmDialog {
+                title: @tr("Delete board?");
+                text: @tr("\"{}\" goes to the Recycle Bin.", State.confirm-name);
+                yes: @tr("Delete");
+                confirmed => { Api.act("delete-board", ""); }
+            }
+            if State.dialog == 4: TemplatesDialog { }
+            if State.dialog == 5: TableDialog { }
+            if State.dialog == 6: ChartDialog { }
+            if State.dialog == 7: ExportDialog { }
+            if State.dialog == 8: ShortcutsDialog { }
+            if State.dialog == 9: UpdateDialog { }
+            if State.dialog == 10: ConfirmDialog {
+                title: @tr("Clear all ink?");
+                text: @tr("Every pen and highlighter stroke on this board is removed. You can undo it.");
+                yes: @tr("Clear ink");
+                confirmed => { Api.act("clear-ink", ""); }
+            }
+            if State.pick-for != "": ColorDialog { }
+
+            if State.toast != "": Toast {
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - 66px;
+                text: State.toast;
+            }
+        }
+    }
+}

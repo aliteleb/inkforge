@@ -1,0 +1,459 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { State, Api, TplCard } from "state.slint";
+import { Icon, T, Btn, Toggle, Seg, Dialog, TextBox, Label, HSep } from "widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component Row inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> sub;
+    spacing: 14px;
+    min-height: 48px;
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        T { text: root.title; font-weight: 600; }
+        if root.sub != "": T { text: root.sub; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+component Buttons inherits HorizontalLayout {
+    padding-top: 6px;
+    spacing: 8px;
+    alignment: end;
+    @children
+}
+
+export component SettingsDialog inherits Dialog {
+    title: @tr("Settings");
+    panel-width: 560px;
+    close => { State.dialog = 0; }
+    ScrollView {
+        min-height: min(body.preferred-height, 560px);
+        body := VerticalLayout {
+            padding: 20px;
+            padding-top: 6px;
+            spacing: 4px;
+            Label { text: @tr("LOOK"); }
+            Row {
+                title: @tr("Language");
+                Seg {
+                    items: [{ text: "English" }, { text: "العربية" }];
+                    current: State.arabic ? 1 : 0;
+                    picked(i) => { Api.act("lang", i == 1 ? "ar" : "en"); }
+                }
+            }
+            Row {
+                title: @tr("Theme");
+                Seg {
+                    items: [{ text: @tr("Dark"), icon: Icons.moon }, { text: @tr("Light"), icon: Icons.sun }];
+                    current: State.light ? 1 : 0;
+                    picked(i) => { Api.act("light", i == 1 ? "1" : "0"); }
+                }
+            }
+            Row {
+                title: @tr("Dark board");
+                sub: @tr("White boards show dark, with black ink shown light.");
+                Toggle { on: State.dark-board; toggled(v) => { Api.act("dark-board", v ? "1" : "0"); } }
+            }
+            HSep { }
+            Label { text: @tr("UPDATES"); }
+            Row {
+                title: @tr("Check for updates automatically");
+                sub: @tr("Once a day, when InkForge starts.");
+                Toggle { on: State.auto-update; toggled(v) => { Api.act("auto-update", v ? "1" : "0"); } }
+            }
+            Row {
+                title: @tr("Version") + " " + State.version;
+                sub: State.upd-state == 1 ? @tr("Checking…") : State.upd-state == 2 ? @tr("You have the latest version.")
+                    : State.upd-state == 3 ? @tr("Version {} is ready.", State.upd-version) : State.upd-state == 4 ? @tr("Couldn't check. Try again later.") : "";
+                Btn {
+                    small: true;
+                    icon: Icons.refresh;
+                    text: State.upd-state == 3 ? @tr("Update") : @tr("Check now");
+                    enabled: State.upd-state != 1;
+                    clicked => { if State.upd-state == 3 { State.dialog = 9; } else { Api.act("check-update", ""); } }
+                }
+            }
+            HSep { }
+            Label { text: @tr("MORE"); }
+            Row {
+                title: @tr("Keyboard shortcuts");
+                Btn { small: true; icon: Icons.keyboard; text: @tr("Show"); clicked => { State.dialog = 8; } }
+            }
+            Row {
+                title: @tr("Data folder");
+                sub: @tr("Your boards are kept here.");
+                Btn { small: true; icon: Icons.folder; text: @tr("Open"); clicked => { Api.act("open-data", ""); } }
+            }
+        }
+    }
+}
+
+export component RenameDialog inherits Dialog {
+    title: @tr("Rename board");
+    panel-width: 420px;
+    close => { State.dialog = 0; }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 8px;
+        spacing: 14px;
+        TextBox {
+            text <=> State.rename-text;
+            autofocus: true;
+            accepted => { Api.act("rename", State.rename-text); }
+        }
+        Buttons {
+            Btn { text: @tr("Cancel"); clicked => { State.dialog = 0; } }
+            Btn { kind: 1; text: @tr("Save"); enabled: State.rename-text != ""; clicked => { Api.act("rename", State.rename-text); } }
+        }
+    }
+}
+
+export component ConfirmDialog inherits Dialog {
+    in property <string> text;
+    in property <string> yes;
+    callback confirmed;
+    panel-width: 440px;
+    close => { State.dialog = 0; }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 4px;
+        spacing: 16px;
+        T { text: root.text; color: Theme.text2; wrap: word-wrap; }
+        Buttons {
+            Btn { text: @tr("Cancel"); clicked => { State.dialog = 0; } }
+            Btn { kind: 2; icon: Icons.trash; text: root.yes; clicked => { root.confirmed(); } }
+        }
+    }
+}
+
+export component TemplatesDialog inherits Dialog {
+    title: @tr("Templates");
+    panel-width: 920px;
+    close => { State.dialog = 0; }
+    property <length> cw: (min(920px, root.width - 40px) - 40px - 3 * 12px) / 4;
+    ScrollView {
+        min-height: 200px;
+        preferred-height: min(4 * 172px + 24px, root.height - 150px);
+        vertical-stretch: 1;
+        viewport-height: Math.ceil(State.templates.length / 4) * 172px + 20px;
+        Rectangle {
+            y: 0;
+            height: Math.ceil(State.templates.length / 4) * 172px + 20px;
+            for t[i] in State.templates: Rectangle {
+                x: 20px + Math.mod(i, 4) * (root.cw + 12px);
+                y: 6px + Math.floor(i / 4) * 172px;
+                width: root.cw;
+                height: 160px;
+                border-radius: Theme.r;
+                background: ta.has-hover ? Theme.panel2 : Theme.panel;
+                border-width: 1px;
+                border-color: ta.has-hover ? Theme.accent.with-alpha(0.6) : Theme.line;
+                clip: true;
+                ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Api.act("insert-template", t.key); }
+                }
+                VerticalLayout {
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: #f7f8fa;
+                        Image { transform-scale-x: Theme.flip; source: t.preview; width: parent.width; height: parent.height; image-fit: contain; }
+                    }
+                    Rectangle {
+                        height: 34px;
+                        T { x: 10px; width: parent.width - 20px; text: t.name; font-size: 12.5px; font-weight: 600; overflow: elide; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Stepper inherits HorizontalLayout {
+    in property <string> title;
+    in-out property <int> value;
+    in property <int> min: 1;
+    in property <int> max: 30;
+    spacing: 8px;
+    T { text: root.title; horizontal-stretch: 1; }
+    Btn { small: true; icon: Icons.minus; enabled: root.value > root.min; clicked => { root.value -= 1; } }
+    T { text: root.value; width: 30px; horizontal-alignment: center; font-weight: 700; }
+    Btn { small: true; icon: Icons.plus; enabled: root.value < root.max; clicked => { root.value += 1; } }
+}
+
+export component TableDialog inherits Dialog {
+    title: @tr("Insert table");
+    panel-width: 400px;
+    close => { State.dialog = 0; }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 8px;
+        spacing: 12px;
+        Stepper { title: @tr("Rows"); value <=> State.table-rows; max: 30; }
+        Stepper { title: @tr("Columns"); value <=> State.table-cols; max: 15; }
+        HorizontalLayout {
+            T { text: @tr("Header row"); horizontal-stretch: 1; }
+            Toggle { on: State.table-header; toggled(v) => { State.table-header = v; } }
+        }
+        // A small picture of it.
+        Rectangle {
+            height: 90px;
+            border-radius: 4px;
+            background: #ffffff;
+            border-width: 1px;
+            border-color: #adb5bd;
+            clip: true;
+            if State.table-header: Rectangle { y: 0; height: parent.height / State.table-rows; background: #4f6bed; }
+            for r in State.table-rows - 1: Rectangle { y: (r + 1) * parent.height / State.table-rows; height: 1px; background: #adb5bd; }
+            for c in State.table-cols - 1: Rectangle { x: (c + 1) * parent.width / State.table-cols; width: 1px; background: #adb5bd; }
+        }
+        Buttons {
+            Btn { text: @tr("Cancel"); clicked => { State.dialog = 0; } }
+            Btn { kind: 1; icon: Icons.table; text: @tr("Insert"); clicked => { Api.act("insert-table", ""); } }
+        }
+    }
+}
+
+export component ChartDialog inherits Dialog {
+    title: State.chart-editing ? @tr("Edit chart") : @tr("Insert chart");
+    panel-width: 940px;
+    close => { State.dialog = 0; }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 6px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            for p in State.chart-presets: Rectangle {
+                height: 30px;
+                width: pt.preferred-width + 20px;
+                border-radius: 15px;
+                background: pta.has-hover ? Theme.panel3 : Theme.panel2;
+                border-width: 1px;
+                border-color: Theme.line2;
+                pt := T { text: p.name; font-size: 12px; horizontal-alignment: center; }
+                pta := TouchArea { mouse-cursor: pointer; clicked => { Api.act("chart-preset", p.key); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                width: 420px;
+                spacing: 10px;
+                Seg {
+                    items: [{ icon: Icons.chart, text: @tr("Bars") }, { text: @tr("Horizontal") }, { text: @tr("Line") }, { text: @tr("Area") }, { text: @tr("Pie") }, { text: @tr("Donut") }];
+                    current: State.chart-kind == "bar" ? 0 : State.chart-kind == "hbar" ? 1 : State.chart-kind == "line" ? 2 : State.chart-kind == "area" ? 3 : State.chart-kind == "pie" ? 4 : 5;
+                    picked(i) => { Api.act("chart-kind", i == 0 ? "bar" : i == 1 ? "hbar" : i == 2 ? "line" : i == 3 ? "area" : i == 4 ? "pie" : "donut"); }
+                }
+                TextBox {
+                    placeholder-text: @tr("Title");
+                    text <=> State.chart-title;
+                    edited(t) => { Api.act("chart-title", t); }
+                }
+                // The data: a label and a value for each series.
+                ScrollView {
+                    height: 250px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Rectangle { width: 120px; }
+                            for s[si] in State.chart-series: TextBox {
+                                width: 90px;
+                                height: 30px;
+                                clearable: false;
+                                font-size: 12px;
+                                text: s;
+                                edited(t) => { Api.chart-series-name(si, t); }
+                            }
+                        }
+                        for r[ri] in State.chart-rows: HorizontalLayout {
+                            spacing: 4px;
+                            TextBox {
+                                width: 120px;
+                                height: 30px;
+                                clearable: false;
+                                font-size: 12px;
+                                text: r.label;
+                                edited(t) => { Api.chart-cell(ri, -1, t); }
+                            }
+                            for v[ci] in r.values: TextBox {
+                                width: 90px;
+                                height: 30px;
+                                clearable: false;
+                                font-size: 12px;
+                                text: v;
+                                input-type: decimal;
+                                edited(t) => { Api.chart-cell(ri, ci, t); }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    Btn { small: true; icon: Icons.plus; text: @tr("Row"); clicked => { Api.act("chart-add-row", ""); } }
+                    Btn { small: true; icon: Icons.minus; text: @tr("Row"); enabled: State.chart-rows.length > 1; clicked => { Api.act("chart-del-row", ""); } }
+                    Btn { small: true; icon: Icons.plus; text: @tr("Series"); enabled: State.chart-kind != "pie" && State.chart-kind != "donut"; clicked => { Api.act("chart-add-series", ""); } }
+                    Btn { small: true; icon: Icons.minus; text: @tr("Series"); enabled: State.chart-series.length > 1; clicked => { Api.act("chart-del-series", ""); } }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                min-height: 330px;
+                border-radius: Theme.r;
+                background: #f7f8fa;
+                Image { transform-scale-x: Theme.flip; source: State.chart-preview; width: parent.width - 16px; height: parent.height - 16px; image-fit: contain; }
+            }
+        }
+        Buttons {
+            Btn { text: @tr("Cancel"); clicked => { State.dialog = 0; } }
+            Btn { kind: 1; icon: Icons.check; text: State.chart-editing ? @tr("Save") : @tr("Insert"); clicked => { Api.act("chart-done", ""); } }
+        }
+    }
+}
+
+export component ExportDialog inherits Dialog {
+    title: @tr("Export");
+    panel-width: 460px;
+    close => { State.dialog = 0; }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 8px;
+        spacing: 8px;
+        if State.has-sel: HorizontalLayout {
+            padding-bottom: 6px;
+            T { text: @tr("Only the selection"); horizontal-stretch: 1; }
+            Toggle { on: State.export-sel-only; toggled(v) => { State.export-sel-only = v; } }
+        }
+        for e in [
+            { icon: Icons.image, text: @tr("PNG picture"), key: "png" },
+            { icon: Icons.image, text: @tr("JPG picture"), key: "jpg" },
+            { icon: Icons.file, text: @tr("PDF document"), key: "pdf" },
+            { icon: Icons.clipboard, text: @tr("Copy as picture"), key: "clip" },
+            { icon: Icons.download, text: @tr("InkForge board file (.inkb)"), key: "inkb" },
+        ]: Rectangle {
+            height: 44px;
+            border-radius: Theme.r;
+            background: eta.has-hover ? Theme.panel3 : Theme.panel2;
+            eta := TouchArea { mouse-cursor: pointer; clicked => { Api.act("export", e.key); } }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 12px;
+                Icon { d: e.icon; size: 18px; }
+                T { text: e.text; font-weight: 600; horizontal-stretch: 1; }
+                Icon { d: Icons.chevron; size: 16px; color: Theme.muted; }
+            }
+        }
+    }
+}
+
+export component ShortcutsDialog inherits Dialog {
+    title: @tr("Keyboard shortcuts");
+    panel-width: 560px;
+    close => { State.dialog = 0; }
+    ScrollView {
+        min-height: min(State.shortcuts.length * 30px + 30px, root.height - 120px);
+        VerticalLayout {
+            padding: 20px;
+            padding-top: 4px;
+            for s in State.shortcuts: HorizontalLayout {
+                height: 30px;
+                spacing: 12px;
+                T { text: s.what; color: Theme.text2; horizontal-stretch: 1; }
+                Rectangle {
+                    width: kt.preferred-width + 14px;
+                    height: 22px;
+                    border-radius: 4px;
+                    background: Theme.panel3;
+                    kt := Text { transform-scale-x: Theme.flip; text: s.keys; font-size: 11.5px; color: Theme.text; font-weight: 600; }
+                }
+            }
+        }
+    }
+}
+
+export component UpdateDialog inherits Dialog {
+    property <bool> busy: State.upd-state == 5;
+    title: busy ? @tr("Downloading the update") : @tr("An update is ready");
+    panel-width: 480px;
+    close => { if !root.busy { State.dialog = 0; } }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 8px;
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 3px;
+            T { text: @tr("InkForge {}", State.upd-version); font-size: 17px; font-weight: 700; }
+            T { text: @tr("You have {}", State.version); color: Theme.muted; font-size: 12px; }
+        }
+        if !root.busy && State.upd-notes != "": Rectangle {
+            height: min(notes.preferred-height + 24px, 240px);
+            border-radius: Theme.r;
+            background: Theme.panel2;
+            clip: true;
+            ScrollView {
+                VerticalLayout {
+                    padding: 12px;
+                    notes := T { text: State.upd-notes; color: Theme.text2; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+        if root.busy: Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.panel3;
+            Rectangle {
+                x: 0;
+                width: parent.width * State.upd-progress;
+                border-radius: 4px;
+                background: Theme.accent;
+            }
+        }
+        if !root.busy: Buttons {
+            Btn { text: @tr("Later"); clicked => { State.dialog = 0; } }
+            Btn { kind: 1; icon: Icons.download; text: @tr("Update now"); clicked => { Api.act("install-update", ""); } }
+        }
+    }
+}
+
+export component ColorDialog inherits Dialog {
+    title: @tr("Custom color");
+    panel-width: 360px;
+    close => { State.pick-for = ""; }
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 8px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: Theme.r;
+                border-width: 1px;
+                border-color: Theme.line2;
+                background: Api.parse-color(State.pick-hex);
+            }
+            TextBox {
+                text <=> State.pick-hex;
+                placeholder-text: "#4f6bed";
+                autofocus: true;
+                accepted => { Api.act("pick-done", State.pick-hex); }
+            }
+        }
+        Buttons {
+            Btn { text: @tr("Cancel"); clicked => { State.pick-for = ""; } }
+            Btn { kind: 1; text: @tr("Use"); clicked => { Api.act("pick-done", State.pick-hex); } }
+        }
+    }
+}

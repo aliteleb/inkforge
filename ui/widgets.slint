@@ -1,0 +1,547 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+
+/// A 24×24 stroke icon.
+export component Icon {
+    in property <string> d;
+    in property <brush> color: Theme.text2;
+    in property <length> size: 18px;
+    in property <length> weight: 1.8px;
+    width: size;
+    min-height: size;
+    preferred-height: size;
+    // Right to left: only arrows point the other way.
+    property <bool> directional: root.d == Icons.back || root.d == Icons.chevron || root.d == Icons.undo || root.d == Icons.redo;
+    Path {
+        transform-scale-x: root.directional ? 100% : Theme.flip;
+        commands: root.d;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: root.color;
+        stroke-width: root.weight;
+        stroke-line-cap: round;
+        width: root.size;
+        height: root.size;
+        y: (root.height - root.size) / 2;
+    }
+}
+
+/// Text that reads the right way in a mirrored (Arabic) window.
+export component T inherits HorizontalLayout {
+    in property <string> text;
+    in property <brush> color: Theme.text;
+    in property <length> font-size: 13px;
+    in property <int> font-weight: 400;
+    in property <string> font-family: Theme.font;
+    in property <length> letter-spacing: 0px;
+    in property <TextWrap> wrap: no-wrap;
+    in property <TextOverflow> overflow: clip;
+    in property <TextHorizontalAlignment> horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+    Text {
+        transform-scale-x: Theme.flip;
+        text: root.text;
+        color: root.color;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        font-family: root.font-family;
+        letter-spacing: root.letter-spacing;
+        wrap: root.wrap;
+        overflow: root.overflow;
+        horizontal-alignment: root.horizontal-alignment;
+        vertical-alignment: center;
+    }
+}
+
+/// kind: 0 normal, 1 primary, 2 danger, 3 ghost
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <int> kind: 0;
+    in property <bool> enabled: true;
+    in property <bool> small;
+    out property <bool> hovered: ta.has-hover;
+    callback clicked;
+    height: small ? 30px : 36px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r;
+    opacity: enabled ? 1 : 0.4;
+    background: kind == 1 ? (ta.pressed ? Theme.accent.darker(0.2) : ta.has-hover ? Theme.accent.brighter(0.12) : Theme.accent)
+        : kind == 2 ? (ta.has-hover ? #ff5a6a38 : #ff5a6a1c)
+        : kind == 3 ? (ta.has-hover ? Theme.panel3 : transparent)
+        : (ta.pressed ? Theme.panel2 : ta.has-hover ? Theme.panel3 : Theme.panel2);
+    border-width: kind == 0 ? 1px : 0px;
+    border-color: Theme.line2;
+    animate background { duration: 110ms; }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: root.text == "" ? (small ? 7px : 9px) : (small ? 10px : 14px);
+        padding-right: root.text == "" ? (small ? 7px : 9px) : (small ? 11px : 15px);
+        spacing: 7px;
+        alignment: center;
+        if root.icon != "": Icon {
+            d: root.icon;
+            size: small ? 15px : 17px;
+            color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.danger : Theme.text2;
+        }
+        if root.text != "": T {
+            text: root.text;
+            font-size: small ? 12px : 13px;
+            font-weight: 600;
+            color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.danger : Theme.text;
+        }
+    }
+}
+
+/// A square icon button for the floating bars. `tip` shows after a moment.
+/// tip-side: 0 below, 1 beside (end side), 2 above.
+export component IconBtn inherits Rectangle {
+    in property <string> icon;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    in property <int> tip-side: 0;
+    in property <length> size: 34px;
+    in property <length> icon-size: 18px;
+    in property <color> tint: Theme.text2;
+    in property <color> dot: transparent;
+    out property <bool> hovered: ta.has-hover;
+    callback clicked;
+    width: size;
+    height: size;
+    border-radius: 4px;
+    opacity: enabled ? 1 : 0.35;
+    background: on ? Theme.accent-soft : ta.has-hover ? Theme.panel3 : transparent;
+    animate background { duration: 100ms; }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        d: root.icon;
+        size: root.icon-size;
+        color: root.on ? Theme.accent : ta.has-hover ? Theme.text : root.tint;
+    }
+    if root.dot != transparent: Rectangle {
+        x: parent.width - 12px;
+        y: parent.height - 12px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.dot;
+        border-width: 1.5px;
+        border-color: Theme.panel;
+    }
+    property <bool> show-tip;
+    Timer {
+        interval: 550ms;
+        running: ta.has-hover && root.tip != "" && !root.show-tip;
+        triggered => { root.show-tip = true; }
+    }
+    changed hovered => { if !self.hovered { self.show-tip = false; } }
+    if root.show-tip && ta.has-hover: Rectangle {
+        x: root.tip-side == 1 ? root.width + 8px : (root.width - self.width) / 2;
+        y: root.tip-side == 1 ? (root.height - self.height) / 2 : root.tip-side == 2 ? -self.height - 6px : root.height + 6px;
+        width: tipt.preferred-width + 16px;
+        height: 26px;
+        border-radius: 4px;
+        background: #000000e6;
+        tipt := Text {
+            transform-scale-x: Theme.flip;
+            text: root.tip;
+            color: #ffffff;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in property <bool> on;
+    callback toggled(bool);
+    width: 36px;
+    height: 20px;
+    border-radius: 5px;
+    background: on ? Theme.accent : Theme.light ? #c9ccd2 : #3a3b40;
+    animate background { duration: 160ms; }
+    Rectangle {
+        x: on ? 18px : 2px;
+        y: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        background: #ffffff;
+        animate x { duration: 160ms; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.on); }
+    }
+}
+
+export struct SegItem { text: string, icon: string }
+
+export component Seg inherits Rectangle {
+    in property <[SegItem]> items;
+    in property <int> current;
+    callback picked(int);
+    height: 34px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r;
+    background: Theme.bg2;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for it[i] in root.items: Rectangle {
+            border-radius: 4px;
+            background: i == root.current ? Theme.panel3 : sta.has-hover ? Theme.panel2 : transparent;
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.picked(i); }
+            }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 11px;
+                spacing: 6px;
+                alignment: center;
+                if it.icon != "": Icon { d: it.icon; size: 15px; color: i == root.current ? Theme.text : Theme.text2; }
+                if it.text != "": T {
+                    text: it.text;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: i == root.current ? Theme.text : Theme.text2;
+                }
+            }
+        }
+    }
+}
+
+/// A round color to pick. `none` draws "no color" (a slash).
+export component Swatch inherits Rectangle {
+    in property <color> tint;
+    in property <bool> on;
+    in property <bool> none;
+    in property <length> size: 24px;
+    callback clicked;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: none ? Theme.panel3 : tint;
+    border-width: on ? 2px : 1px;
+    border-color: on ? Theme.accent : Theme.light ? #00000022 : #ffffff22;
+    if root.on: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: Theme.panel;
+    }
+    if root.none: Path {
+        commands: "M 5 19 L 19 5";
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.danger;
+        stroke-width: 1.6px;
+        width: root.size;
+        height: root.size;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// A thickness to pick: a dot of that size.
+export component SizeChip inherits Rectangle {
+    in property <float> value;
+    in property <bool> on;
+    in property <string> label;
+    callback clicked;
+    width: label != "" ? max(36px, lt.preferred-width + 14px) : 36px;
+    height: 32px;
+    border-radius: 4px;
+    background: on ? Theme.accent-soft : ta.has-hover ? Theme.panel3 : Theme.panel2;
+    border-width: on ? 1px : 0px;
+    border-color: Theme.accent;
+    if root.label == "": Rectangle {
+        width: min(22px, max(3px, root.value * 1px));
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.text;
+    }
+    lt := Text {
+        transform-scale-x: Theme.flip;
+        text: root.label;
+        color: Theme.text;
+        font-size: 12px;
+        font-weight: 600;
+        visible: root.label != "";
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// A panel floating over the board.
+export component Float inherits Rectangle {
+    background: Theme.float;
+    border-width: 1px;
+    border-color: Theme.line2;
+    border-radius: Theme.r;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: Theme.shadow;
+    // Clicks on it don't reach the board.
+    TouchArea { }
+}
+
+/// A short upright line between buttons, centered in its row.
+export component VSep inherits Rectangle {
+    width: 1px;
+    Rectangle {
+        width: 1px;
+        height: min(22px, parent.height);
+        background: Theme.line2;
+    }
+}
+
+export component HSep inherits Rectangle {
+    height: 1px;
+    background: Theme.line2;
+}
+
+export component Label inherits T {
+    color: Theme.muted;
+    font-size: Theme.rtl ? 12px : 11px;
+    font-weight: 700;
+    letter-spacing: Theme.rtl ? 0px : 0.6px;
+}
+
+/// A line of a menu.
+export component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> keys;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 32px;
+    border-radius: 4px;
+    opacity: enabled ? 1 : 0.4;
+    background: ta.has-hover && enabled ? Theme.panel3 : transparent;
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        if root.icon != "": Icon { d: root.icon; size: 16px; color: root.danger ? Theme.danger : ta.has-hover ? Theme.text : Theme.text2; }
+        T {
+            text: root.text;
+            horizontal-stretch: 1;
+            color: root.danger ? Theme.danger : ta.has-hover ? Theme.text : Theme.text2;
+        }
+        if root.keys != "": Text {
+            transform-scale-x: Theme.flip;
+            text: root.keys;
+            color: Theme.muted;
+            font-size: 11.5px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// A menu's box (put MenuItems inside).
+export component MenuBox inherits Rectangle {
+    background: Theme.panel2;
+    border-width: 1px;
+    border-color: Theme.line2;
+    border-radius: Theme.r;
+    drop-shadow-blur: 30px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: Theme.shadow;
+    // As tall as its items, not the whole window.
+    height: items.preferred-height;
+    TouchArea { }
+    items := VerticalLayout {
+        padding: 5px;
+        spacing: 0px;
+        @children
+    }
+}
+
+/// A dialog over the page. Clicking outside closes it.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <length> panel-width: 520px;
+    callback close;
+    property <bool> shown;
+    Timer {
+        interval: 16ms;
+        running: !root.shown;
+        triggered => { root.shown = true; }
+    }
+    background: shown ? #0000008c : #00000000;
+    animate background { duration: 180ms; easing: ease-out; }
+    TouchArea {
+        clicked => { root.close(); }
+    }
+    panel := Rectangle {
+        width: min(root.panel-width, root.width - 40px);
+        height: min(body.preferred-height, root.height - 40px);
+        border-radius: Theme.r * 1.6;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line2;
+        drop-shadow-blur: 40px;
+        drop-shadow-color: Theme.shadow;
+        clip: true;
+        opacity: root.shown ? 1 : 0;
+        transform-scale-x: root.shown ? 1 : 0.96;
+        transform-scale-y: root.shown ? 1 : 0.96;
+        animate opacity, transform-scale-x, transform-scale-y { duration: 200ms; easing: cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+        TouchArea { }
+        body := VerticalLayout {
+            HorizontalLayout {
+                padding: 18px;
+                padding-bottom: 6px;
+                spacing: 10px;
+                T {
+                    text: root.title;
+                    font-size: Theme.rtl ? 19px : 17px;
+                    font-weight: 700;
+                    horizontal-stretch: 1;
+                }
+                Btn {
+                    kind: 3;
+                    small: true;
+                    icon: Icons.close;
+                    clicked => { root.close(); }
+                }
+            }
+            @children
+        }
+    }
+}
+
+/// The app's text field.
+export component TextBox inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text;
+    in property <string> icon;
+    in property <length> font-size: 13px;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> autofocus: false;
+    in property <bool> clearable: true;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    public function grab() { input.focus(); }
+    public function select-all() { input.select-all(); }
+    init => {
+        if root.autofocus {
+            input.focus();
+            input.select-all();
+        }
+    }
+    height: 36px;
+    min-width: 60px;
+    border-radius: Theme.r;
+    background: input.has-focus ? Theme.panel : Theme.panel2;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.line2;
+    opacity: root.enabled ? 1 : 0.5;
+    animate border-color { duration: 110ms; }
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: root.text != "" && root.enabled && root.clearable ? 5px : 11px;
+        spacing: 8px;
+        if root.icon != "": Icon { d: root.icon; size: 15px; color: Theme.muted; }
+        Rectangle {
+            horizontal-stretch: 1;
+            if root.text == "": Text {
+                width: parent.width;
+                transform-scale-x: Theme.flip;
+                horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                text: root.placeholder-text;
+                color: Theme.muted;
+                font-size: root.font-size;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: parent.width;
+                transform-scale-x: Theme.flip;
+                horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                vertical-alignment: center;
+                text <=> root.text;
+                color: Theme.text;
+                font-size: root.font-size;
+                single-line: true;
+                enabled: root.enabled;
+                input-type: root.input-type;
+                selection-background-color: Theme.accent.with-alpha(0.4);
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+        }
+        if root.text != "" && root.enabled && root.clearable: Rectangle {
+            width: 26px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 26px;
+                    border-radius: 4px;
+                    background: xta.has-hover ? Theme.panel3 : transparent;
+                    Icon { x: (parent.width - self.width) / 2; d: Icons.close; size: 14px; color: xta.has-hover ? Theme.text : Theme.muted; }
+                    xta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.text = "";
+                            root.edited("");
+                            input.focus();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A short message at the bottom of the window.
+export component Toast inherits Rectangle {
+    in property <string> text;
+    height: 38px;
+    width: tt.preferred-width + 32px;
+    border-radius: Theme.r;
+    background: #111214f2;
+    border-width: 1px;
+    border-color: #ffffff1a;
+    drop-shadow-blur: 20px;
+    drop-shadow-color: #00000080;
+    tt := Text {
+        transform-scale-x: Theme.flip;
+        text: root.text;
+        color: #ffffff;
+        font-size: 13px;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+}
